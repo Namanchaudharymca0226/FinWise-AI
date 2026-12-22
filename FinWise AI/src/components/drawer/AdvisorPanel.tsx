@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { ArrowUpRight, Send, Sparkles } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
 import type {
   AiDecisionAnalysis,
   ChatMessage,
@@ -196,7 +199,15 @@ export function AdvisorPanel({
                 <div className="text-[10px] text-slate-400 mb-0.5">
                   {msg.role === 'user' ? 'You' : 'FinWise AI'} · {msg.timestamp}
                 </div>
-                <div>{msg.content}</div>
+                {msg.role === 'user' ? (
+                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                ) : (
+                  <div className="space-y-2 leading-relaxed [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_strong]:font-semibold [&_strong]:text-white [&_h1]:mt-3 [&_h1]:text-sm [&_h1]:font-semibold [&_h1]:text-white [&_h2]:mt-3 [&_h2]:text-xs [&_h2]:font-semibold [&_h2]:text-emerald-300 [&_h3]:mt-2 [&_h3]:font-semibold [&_h3]:text-emerald-300 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-emerald-200 [&_a]:text-emerald-300 [&_a]:underline">
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>
+                      {msg.content}
+                    </ReactMarkdown>
+                  </div>
+                )}
               </div>
             ))}
           </div>
