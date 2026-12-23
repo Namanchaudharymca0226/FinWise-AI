@@ -42,8 +42,10 @@ import {
 import {
   buildDefaultSnapshot,
   loadLocalFinancialSnapshot,
+  loadLocalScenarioPresets,
   resetLocalFinancialSnapshot,
   saveLocalFinancialSnapshot,
+  saveLocalScenarioPresets,
 } from '../services/localStorageService';
 import type {
   AiDecisionAnalysis,
@@ -74,6 +76,8 @@ interface FinanceContextValue {
   savedSimulations: SavedSimulation[];
   scenario: ScenarioInput;
   activePresets: ScenarioInput[];
+  saveScenarioPreset: (preset: Omit<ScenarioInput, 'id'>, id?: string) => void;
+  deleteScenarioPreset: (id: string) => void;
 
   effectiveProfile: UserProfile;
   effectiveExpenses: ExpenseItem[];
@@ -144,6 +148,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     DEFAULT_SAVED_SIMULATIONS
   );
   const [scenario, setScenarioState] = useState<ScenarioInput>(SCENARIO_PRESETS[0]);
+  const [scenarioPresets, setScenarioPresets] =
+    useState<ScenarioInput[]>(SCENARIO_PRESETS);
   const [justSavedSnapshot, setJustSavedSnapshot] = useState(false);
 
   const [analysis, setAnalysis] = useState<AiDecisionAnalysis | null>(null);
@@ -196,6 +202,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       setLoans(DEFAULT_LOANS);
       setSavedSimulations(DEFAULT_SAVED_SIMULATIONS);
       setScenarioState(SCENARIO_PRESETS[0]);
+      setScenarioPresets(SCENARIO_PRESETS.map((preset) => ({ ...preset })));
       setAnalysis(null);
       setAnalysisError(null);
       setChatMessages([]);
@@ -218,6 +225,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         setExpenses(snap.expenses);
         setLoans(snap.loans);
         setSavedSimulations(snap.savedSimulations);
+        setScenarioPresets(loadLocalScenarioPresets(user.uid));
         setStorageMode('local');
         cloudModeRef.current = false;
         setStorageNotice(
@@ -241,6 +249,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         setExpenses(snap.expenses);
         setLoans(snap.loans);
         setSavedSimulations(snap.savedSimulations);
+        setScenarioPresets(loadLocalScenarioPresets(user.uid));
         saveLocalFinancialSnapshot(user.uid, snap);
         setStorageMode('cloud');
         cloudModeRef.current = true;
@@ -256,6 +265,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         setExpenses(localSnap.expenses);
         setLoans(localSnap.loans);
         setSavedSimulations(localSnap.savedSimulations);
+        setScenarioPresets(loadLocalScenarioPresets(user.uid));
         setStorageMode('local');
         cloudModeRef.current = false;
         setStorageNotice(
@@ -346,13 +356,42 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   );
 
   const activePresets = useMemo(() => {
-    if (profile.currency === 'INR') return SCENARIO_PRESETS;
-    return SCENARIO_PRESETS.map((p) => ({
+    if (profile.currency === 'INR') return scenarioPresets;
+    return scenarioPresets.map((p) => ({
       ...p,
       totalCost: Math.max(10, Math.round(p.totalCost / 80)),
       downPayment: Math.round(p.downPayment / 80),
     }));
-  }, [profile.currency]);
+  }, [profile.currency, scenarioPresets]);
+
+  const saveScenarioPreset = useCallback(
+    (preset: Omit<ScenarioInput, 'id'>, id?: string) => {
+      if (!user) return;
+      const factor = profile.currency === 'USD' ? 80 : 1;
+      const storedPreset: ScenarioInput = {
+        ...preset,
+        id: id ?? `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        totalCost: Math.round(preset.totalCost * factor),
+        downPayment: Math.round(preset.downPayment * factor),
+      };
+      const next = id
+        ? scenarioPresets.map((existing) => (existing.id === id ? storedPreset : existing))
+        : [...scenarioPresets, storedPreset];
+      setScenarioPresets(next);
+      saveLocalScenarioPresets(user.uid, next);
+    },
+    [user, profile.currency, scenarioPresets]
+  );
+
+  const deleteScenarioPreset = useCallback(
+    (id: string) => {
+      if (!user) return;
+      const next = scenarioPresets.filter((preset) => preset.id !== id);
+      setScenarioPresets(next);
+      saveLocalScenarioPresets(user.uid, next);
+    },
+    [user, scenarioPresets]
+  );
 
   const scheduleProfileCloudSync = useCallback(
     (nextProfile: UserProfile) => {
@@ -843,9 +882,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     setLoans(fresh.loans);
     setSavedSimulations(fresh.savedSimulations);
     setScenarioState(SCENARIO_PRESETS[0]);
+    setScenarioPresets(SCENARIO_PRESETS.map((preset) => ({ ...preset })));
     setAnalysis(null);
     setChatMessages([]);
     saveLocalFinancialSnapshot(user.uid, fresh);
+    saveLocalScenarioPresets(user.uid, SCENARIO_PRESETS);
 
     runCloudTask(() =>
       resetUserAccountData(user.uid, {
@@ -870,6 +911,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       savedSimulations,
       scenario,
       activePresets,
+      saveScenarioPreset,
+      deleteScenarioPreset,
       effectiveProfile: derived.effectiveProfile,
       effectiveExpenses: derived.effectiveExpenses,
       totalIncomeFromSources: derived.totalIncomeFromSources,
@@ -920,6 +963,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       savedSimulations,
       scenario,
       activePresets,
+      saveScenarioPreset,
+      deleteScenarioPreset,
       derived.effectiveProfile,
       derived.effectiveExpenses,
       derived.totalIncomeFromSources,

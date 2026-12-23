@@ -4,10 +4,50 @@ import {
   DEFAULT_LOANS,
   DEFAULT_PROFILE,
   DEFAULT_SAVED_SIMULATIONS,
+  SCENARIO_PRESETS,
 } from '../data/defaultState';
-import type { PersonalFinancialSnapshot } from '../types/finance';
+import type { PersonalFinancialSnapshot, ScenarioInput } from '../types/finance';
 
 const STORAGE_PREFIX = 'finwise_user_data_v1_';
+const SCENARIO_PRESETS_PREFIX = 'finwise_scenario_presets_v1_';
+
+function isScenarioPreset(value: unknown): value is ScenarioInput {
+  if (!value || typeof value !== 'object') return false;
+  const preset = value as Partial<ScenarioInput>;
+  return (
+    typeof preset.id === 'string' &&
+    typeof preset.title === 'string' &&
+    (preset.scenarioType === 'emi' ||
+      preset.scenarioType === 'one_time' ||
+      preset.scenarioType === 'subscription') &&
+    typeof preset.totalCost === 'number' &&
+    typeof preset.downPayment === 'number' &&
+    typeof preset.tenureMonths === 'number' &&
+    typeof preset.annualInterestRate === 'number' &&
+    typeof preset.startMonth === 'number'
+  );
+}
+
+export function loadLocalScenarioPresets(uid: string): ScenarioInput[] {
+  try {
+    const raw = localStorage.getItem(`${SCENARIO_PRESETS_PREFIX}${uid}`);
+    if (!raw) return SCENARIO_PRESETS.map((preset) => ({ ...preset }));
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(isScenarioPreset)) return parsed;
+    console.warn('Invalid scenario presets in localStorage; using defaults.');
+  } catch (err) {
+    console.warn('Unable to load scenario presets from localStorage:', err);
+  }
+  return SCENARIO_PRESETS.map((preset) => ({ ...preset }));
+}
+
+export function saveLocalScenarioPresets(uid: string, presets: ScenarioInput[]): void {
+  try {
+    localStorage.setItem(`${SCENARIO_PRESETS_PREFIX}${uid}`, JSON.stringify(presets));
+  } catch (err) {
+    console.warn('Unable to persist scenario presets to localStorage:', err);
+  }
+}
 
 export function buildDefaultSnapshot(displayName?: string): PersonalFinancialSnapshot {
   return {

@@ -8,6 +8,7 @@ import { ComparePanel } from '../components/drawer/ComparePanel';
 import { ExpensesPanel } from '../components/drawer/ExpensesPanel';
 import { ProfilePanel } from '../components/drawer/ProfilePanel';
 import { FinancialDetailsForm } from '../components/home/FinancialDetailsForm';
+import { ScenarioPresetsSection } from '../components/home/ScenarioPresetsSection';
 import { SummaryCards } from '../components/SummaryCards';
 import { useFinance } from '../context/FinanceContext';
 import type { HomeTab } from '../types/finance';
@@ -29,6 +30,7 @@ export function HomePage() {
     totalIncomeFromSources,
     savedSimulations,
     scenario,
+    activePresets,
     baselineSimulation,
     simulation,
     analysis,
@@ -40,6 +42,8 @@ export function HomePage() {
     addExpense,
     toggleExpense,
     deleteExpense,
+    saveScenarioPreset,
+    deleteScenarioPreset,
     setScenario,
     updateScenario,
     runAiAnalysis,
@@ -136,6 +140,14 @@ export function HomePage() {
                 onToggleExpense={toggleExpense}
                 onDeleteExpense={deleteExpense}
               />
+              <div className="mt-5">
+                <ScenarioPresetsSection
+                  presets={activePresets}
+                  currency={profile.currency}
+                  onSave={saveScenarioPreset}
+                  onDelete={deleteScenarioPreset}
+                />
+              </div>
             </div>
           )}
 
